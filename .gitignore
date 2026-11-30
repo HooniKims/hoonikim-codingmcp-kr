@@ -1,0 +1,5 @@
+.env
+.env.bak-*
+shared/
+_test/
+.env.tmp-*

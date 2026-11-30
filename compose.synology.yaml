@@ -1,0 +1,45 @@
+name: codingmcp
+
+services:
+  workmachine:
+    build:
+      context: .
+      args:
+        TIMEZONE: "${TZ:-Asia/Seoul}"
+    image: codingmcp-workmachine:d7ceca3
+    hostname: workmachine
+    init: true
+    shm_size: 256m
+    restart: unless-stopped
+    environment:
+      TZ: "${TZ:-Asia/Seoul}"
+      MCP_PUBLIC_URL: "${MCP_PUBLIC_URL:?MCP 공개 주소를 .env에 입력하세요}"
+      MCP_OAUTH_ENABLED: "true"
+      MCP_AUTH_TOKEN: "${MCP_AUTH_TOKEN:-}"
+      MCP_OAUTH_APPROVAL_KEY: "${MCP_OAUTH_APPROVAL_KEY:-}"
+      MCP_ALLOW_NO_AUTH: "false"
+      MCP_DEFAULT_CWD: /shared
+    volumes:
+      - type: bind
+        source: ./shared
+        target: /shared
+        bind:
+          create_host_path: false
+      - type: volume
+        source: cokacremote-state
+        target: /var/lib/cokacremote
+    stop_grace_period: 30s
+
+  cloudflared:
+    image: cloudflare/cloudflared:2026.11.2
+    restart: unless-stopped
+    network_mode: service:workmachine
+    depends_on:
+      workmachine:
+        condition: service_healthy
+    environment:
+      TUNNEL_TOKEN: "${CLOUDFLARE_TUNNEL_TOKEN:?Cloudflare 터널 토큰을 .env에 입력하세요}"
+    command: [tunnel, --no-autoupdate, run]
+
+volumes:
+  cokacremote-state:

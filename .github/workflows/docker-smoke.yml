@@ -1,0 +1,101 @@
+name: Docker와 연결 스모크 테스트
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  docker:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v6
+
+      - name: 로컬 Bearer 컨테이너 빌드와 시작
+        run: |
+          mkdir -p shared _test/tmp
+          cat > .env <<'ENV'
+          COMPOSE_PROFILES=
+          SHARED_PATH=./shared
+          LOCAL_PORT=2999
+          MCP_OAUTH_ENABLED=false
+          MCP_AUTH_TOKEN=ci-local-bearer
+          ENV
+          docker compose up -d --build --wait --wait-timeout 120
+          scripts/doctor.sh
+
+      - name: 명령 실행, 공유 폴더 쓰기, Playwright 검사
+        run: |
+          rpc() {
+            curl -fsS --max-time 15 -H 'Authorization: Bearer ci-local-bearer' \
+              -H 'Content-Type: application/json' -H 'Accept: application/json, text/event-stream' \
+              --data-binary "$1" http://127.0.0.1:2999/mcp
+          }
+          rpc '{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"exec_command","arguments":{"cmd":"echo ok","workdir":"/shared"}}}' |
+            jq -e '.result.structuredContent | .exitCode == 0 and (.output | contains("ok"))' >/dev/null
+          rpc '{"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"write_file","arguments":{"path":"/shared/ci-smoke.txt","content":"ok"}}}' |
+            jq -e '.result | .structuredContent != null and .isError != true' >/dev/null
+          test "$(cat shared/ci-smoke.txt)" = ok
+          docker compose exec -T workmachine playwright --version
+
+      - name: 도메인 연결 설정과 빈 토큰 검사
+        run: |
+          MCP_PUBLIC_URL=https://code.example.com MCP_OAUTH_ENABLED=true CLOUDFLARE_TUNNEL_TOKEN=test-placeholder \
+            docker compose --profile tunnel config --quiet
+          MCP_PUBLIC_URL=https://code.example.com CLOUDFLARE_TUNNEL_TOKEN=test-placeholder \
+            docker compose -f compose.synology.yaml config --quiet
+          docker compose --profile tunnel build cloudflared
+          if docker compose --profile tunnel run --rm --no-deps cloudflared > _test/tunnel-check.log 2>&1; then
+            printf '%s\n' '빈 토큰으로 Cloudflare가 시작됐습니다.' >&2
+            exit 1
+          fi
+          grep -F 'Cloudflare 터널 토큰이 비어 있습니다.' _test/tunnel-check.log
+          docker compose down
+
+      - name: 루프백 OAuth 컨테이너 검사
+        env:
+          MCP_TEST_APPROVAL_KEY: ci-only-approval
+          MCP_OAUTH_APPROVAL_KEY: ci-only-approval
+          MCP_PUBLIC_URL: http://localhost:2999
+          MCP_OAUTH_ENABLED: "true"
+          MCP_ALLOW_HTTP_LOOPBACK_FOR_TEST: "true"
+          MCP_AUTH_TOKEN: ""
+        run: |
+          docker compose -p codingmcp-oauth up -d --no-build --wait --wait-timeout 120 workmachine
+          TMPDIR="$PWD/_test/tmp" tests/oauth-flow.sh http://localhost:2999
+
+      - name: 테스트 컨테이너 정리
+        if: always()
+        run: |
+          docker compose -p codingmcp-oauth down --volumes
+          docker compose --profile tunnel down --volumes
+
+  shellcheck:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - name: Bash 스크립트 검사
+        run: shellcheck -x scripts/*.sh tests/*.sh container-setup.sh cloudflared-entrypoint.sh
+
+  powershell:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v6
+      - name: Windows PowerShell 5.1 구문 검사
+        shell: powershell
+        run: |
+          Get-ChildItem scripts/*.ps1 | ForEach-Object {
+            $tokens = $errors = $null
+            $null = [System.Management.Automation.Language.Parser]::ParseFile($_.FullName, [ref]$tokens, [ref]$errors)
+            if ($errors) { throw ($errors | Out-String) }
+          }
+      - name: PowerShell 스크립트 오류 검사
+        shell: pwsh
+        run: |
+          Install-Module PSScriptAnalyzer -Scope CurrentUser -Force -Confirm:$false
+          $issues = @(Invoke-ScriptAnalyzer -Path scripts -Recurse -Severity Error)
+          if ($issues.Count) { $issues | Format-Table | Out-Host; exit 1 }

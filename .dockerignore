@@ -1,0 +1,9 @@
+*
+!Dockerfile
+!container-setup.sh
+!npm-dependencies.patch
+!mcp-name.patch
+!templates/
+!templates/AGENTS.md
+!Dockerfile.cloudflared
+!cloudflared-entrypoint.sh

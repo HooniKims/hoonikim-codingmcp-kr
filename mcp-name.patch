@@ -1,0 +1,26 @@
+diff --git a/src/mcp-server.ts b/src/mcp-server.ts
+index 6a3b68a..6df043f 100644
+--- a/src/mcp-server.ts
++++ b/src/mcp-server.ts
+@@ -31,7 +31,7 @@ export function createServices(config: AppConfig): McpServices {
+ export function createMcpServer(config: AppConfig, services: McpServices): McpServer {
+   const server = new McpServer(
+     {
+-      name: "cokacremote",
++      name: "codingmcp",
+       version: "0.1.0",
+     },
+     {
+diff --git a/test/mcp.integration.test.ts b/test/mcp.integration.test.ts
+index 70c5c44..f9694b8 100644
+--- a/test/mcp.integration.test.ts
++++ b/test/mcp.integration.test.ts
+@@ -97,7 +97,7 @@ describe("remote development MCP server", () => {
+     try {
+       expect(transport.sessionId).toBeUndefined();
+       expect(client.getServerVersion()).toMatchObject({
+-        name: "cokacremote",
++        name: "codingmcp",
+         version: "0.1.0",
+       });
+       const tools = await client.listTools();
