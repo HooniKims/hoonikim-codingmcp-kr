@@ -6,6 +6,7 @@ services:
       context: .
       args:
         TIMEZONE: "${TZ:-Asia/Seoul}"
+        APT_MIRROR: "${APT_MIRROR:-}"
     image: codingmcp-workmachine:d7ceca3
     hostname: workmachine
     init: true

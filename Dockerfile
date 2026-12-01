@@ -6,6 +6,8 @@ ARG TIMEZONE=UTC
 ARG COKACREMOTE_REPOSITORY=https://github.com/kstost/cokacremote.git
 ARG COKACREMOTE_REF=d7ceca39a0308d4a91238d35e5599ece30e69a19
 ARG PLAYWRIGHT_VERSION=1.65.1
+# 비워 두면 Ubuntu 기본 저장소를 쓴다. 예: http://mirror.kakao.com/ubuntu
+ARG APT_MIRROR=
 
 ENV TZ=${TIMEZONE} \
     NODE_ENV=production \
@@ -21,6 +23,11 @@ ENV TZ=${TIMEZONE} \
     MCP_OAUTH_APPROVAL_KEY_FILE=/var/lib/cokacremote/oauth-approval-key
 
 SHELL ["/bin/bash", "-o", "pipefail", "-c"]
+
+RUN if [[ -n "${APT_MIRROR}" ]]; then \
+        sed -i -E "s#http://(archive|security)\.ubuntu\.com/ubuntu/?#${APT_MIRROR%/}/#g" /etc/apt/sources.list.d/ubuntu.sources; \
+    fi \
+    && printf '%s\n' 'Acquire::Retries "5";' 'Acquire::http::Timeout "30";' > /etc/apt/apt.conf.d/80-codingmcp-retries
 
 RUN ln -snf /usr/share/zoneinfo/${TZ} /etc/localtime \
     && apt-get update \

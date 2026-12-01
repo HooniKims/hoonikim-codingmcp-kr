@@ -24,6 +24,7 @@ jobs:
           LOCAL_PORT=2999
           MCP_OAUTH_ENABLED=false
           MCP_AUTH_TOKEN=ci-local-bearer
+          APT_MIRROR=http://azure.archive.ubuntu.com/ubuntu
           ENV
           docker compose up -d --build --wait --wait-timeout 120
           scripts/doctor.sh
