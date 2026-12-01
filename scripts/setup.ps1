@@ -53,8 +53,9 @@ do {
     $pathPrefix = $sharedPath.TrimEnd('\','/') + [IO.Path]::DirectorySeparatorChar
     if ($sharedPath.TrimEnd('\','/') -eq [IO.Path]::GetPathRoot($sharedPath).TrimEnd('\','/') -or
         ($homePath + [IO.Path]::DirectorySeparatorChar).StartsWith($pathPrefix, $comparison) -or
-        ($repoPath + [IO.Path]::DirectorySeparatorChar).StartsWith($pathPrefix, $comparison)) {
-        Write-Output '홈 전체, 루트, 설치 폴더 전체는 공유할 수 없습니다. 작업 전용 하위 폴더를 입력하세요.'
+        ($repoPath + [IO.Path]::DirectorySeparatorChar).StartsWith($pathPrefix, $comparison) -or
+        (@('Documents', 'Desktop', 'Downloads') | ForEach-Object { Join-Path $homePath $_ }) -contains $sharedPath.TrimEnd('\','/')) {
+        Write-Output '홈·문서·바탕화면·다운로드 폴더 전체, 루트, 설치 폴더 전체는 공유할 수 없습니다. 그 안에 작업 전용 폴더를 새로 만들어 입력하세요.'
         $sharedPath = $null
     }
 } until ($sharedPath)

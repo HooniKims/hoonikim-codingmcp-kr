@@ -48,8 +48,9 @@ while true; do
         printf '%s\n' '폴더 경로를 확인하고 다시 입력하세요.'
         continue
     fi
-    if [[ "$shared" == / || "$home_dir/" == "$shared/"* || "$repo_dir/" == "$shared/"* ]]; then
-        printf '%s\n' '홈 전체, 루트, 설치 폴더 전체는 공유할 수 없습니다. 작업 전용 하위 폴더를 입력하세요.'
+    if [[ "$shared" == / || "$home_dir/" == "$shared/"* || "$repo_dir/" == "$shared/"* ||
+          "$shared" == "$home_dir/Documents" || "$shared" == "$home_dir/Desktop" || "$shared" == "$home_dir/Downloads" ]]; then
+        printf '%s\n' '홈·문서·바탕화면·다운로드 폴더 전체, 루트, 설치 폴더 전체는 공유할 수 없습니다. 그 안에 작업 전용 폴더를 새로 만들어 입력하세요.'
         continue
     fi
     break
